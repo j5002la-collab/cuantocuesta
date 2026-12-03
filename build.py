@@ -672,6 +672,12 @@ def main():
                 shutil.copy2(f, DIST / f.name)
         print(f"archivos estáticos copiados: {len(list(origen_static.iterdir()))}")
 
+    # manual interactivo del Q05 (carpeta completa, marcada noindex)
+    origen_q05 = ASSETS / "q05"
+    if origen_q05.exists():
+        shutil.copytree(origen_q05, DIST / "q05")
+        print(f"manual Q05 copiado: {len(list((DIST / 'q05').rglob('*')))} archivos")
+
     articulos = cargar_contenido()
     print(f"artículos encontrados: {len(articulos)}")
 
