@@ -243,7 +243,8 @@ footer a{color:var(--mut)}
 """
 
 
-def pagina(titulo, descripcion, cuerpo, ruta_rel="", canonical="", og_imagen="", schema=""):
+def pagina(titulo, descripcion, cuerpo, ruta_rel="", canonical="", og_imagen="", schema="",
+           og_tipo="website"):
     nav = ('<nav><a href="' + ruta_rel + 'index.html">Inicio</a>'
            '<a href="' + ruta_rel + 'costos.html">Costos</a>'
            '<a href="' + ruta_rel + 'tramites.html">Trámites</a>'
@@ -252,8 +253,13 @@ def pagina(titulo, descripcion, cuerpo, ruta_rel="", canonical="", og_imagen="",
            '<a href="' + ruta_rel + 'compra.html">Comprar usado</a>'
            '<a href="' + ruta_rel + 'electricos.html">Eléctricos</a>'
            '<a href="' + ruta_rel + 'calculadora.html">Calculadora</a></nav>')
-    og = f'<meta property="og:image" content="{escape(og_imagen)}">' if og_imagen else ""
-    tw = '<meta name="twitter:card" content="summary_large_image">' if og_imagen else ""
+    if not og_imagen:
+        og_imagen = f"{SITIO['url']}/img/og-default.png"
+    og = f'<meta property="og:image" content="{escape(og_imagen)}">'
+    tw = ('<meta name="twitter:card" content="summary_large_image">\n'
+          f'<meta name="twitter:title" content="{escape(titulo)}">\n'
+          f'<meta name="twitter:description" content="{escape(descripcion)}">\n'
+          f'<meta name="twitter:image" content="{escape(og_imagen)}">')
     ld = "\n".join(
         f'<script type="application/ld+json">{s}</script>' for s in schema) if schema else ""
     ads_head = anuncios.encabezado()
@@ -267,7 +273,7 @@ def pagina(titulo, descripcion, cuerpo, ruta_rel="", canonical="", og_imagen="",
 <meta name="robots" content="index,follow">
 <meta property="og:title" content="{escape(titulo)}">
 <meta property="og:description" content="{escape(descripcion)}">
-<meta property="og:type" content="website">
+<meta property="og:type" content="{og_tipo}">
 <meta property="og:locale" content="es_EC">
 {og}
 {tw}
@@ -361,6 +367,13 @@ def schema_sitio():
         "name": SITIO["nombre"],
         "url": SITIO["url"],
         "description": SITIO["descripcion"],
+        "logo": {
+            "@type": "ImageObject",
+            "url": f"{SITIO['url']}/img/logo.png",
+            "width": 512,
+            "height": 512,
+        },
+        "image": f"{SITIO['url']}/img/og-default.png",
         "areaServed": {"@type": "Country", "name": "Ecuador"},
         "knowsLanguage": "es-EC",
     }
@@ -406,6 +419,7 @@ en Ecuador. Sin estimaciones vagas: tarifas del SRI, la ANT y tarifarios de conc
 
     # destacados
     portada = [a for a in articulos if a.get("destacado") == "si"][:3]
+    en_portada = {a["slug"] for a in portada}
     if portada:
         partes.append('<h2>Lo más consultado</h2><div class="grid">')
         for a in portada:
@@ -424,6 +438,7 @@ en Ecuador. Sin estimaciones vagas: tarifas del SRI, la ANT y tarifarios de conc
         "mantenimiento": "Mantenimiento y repuestos",
         "financiamiento": "Crédito y financiamiento",
         "electricos": "Eléctricos e híbridos",
+        "vendidos": "Más vendidos",
     }
     # Las categorias que tienen pagina propia se enlazan desde el h2.
     # OJO: antes el h2 era solo texto, asi que las paginas de categoria que no
@@ -435,11 +450,16 @@ en Ecuador. Sin estimaciones vagas: tarifas del SRI, la ANT y tarifarios de conc
     for c in orden_cats + [k for k in cats if k not in orden_cats]:
         if c not in cats:
             continue
+        # no repetir en el grid lo que ya sale arriba en "Lo más consultado"
+        tarjetas = [a for a in sorted(cats[c], key=lambda x: x["titulo"])
+                    if a["slug"] not in en_portada]
+        if not tarjetas:
+            continue
         titulo_cat = escape(nombres.get(c, c.title()))
         encabezado = (
             f'<a href="{c}.html">{titulo_cat}</a>' if c in PAGINA_PROPIA else titulo_cat)
         partes.append(f'<h2 id="{c}">{encabezado}</h2><div class="grid">')
-        for a in sorted(cats[c], key=lambda x: x["titulo"]):
+        for a in tarjetas:
             partes.append(f"""<a class="card" href="{a['slug']}.html">
 <h3>{escape(a['titulo'])}</h3>
 <p>{escape(a['descripcion'][:105])}</p></a>""")
@@ -523,7 +543,7 @@ varían. Verifica siempre en la entidad o concesionario antes de decidir.</p></d
     # dejando el titulo largo solo como H1 visible en la pagina
     seo_t = a.get("seo_titulo") or a["titulo"]
     return pagina(seo_t, a["descripcion"], "\n".join(partes),
-                  og_imagen=og, schema=schema_articulo(a, img_art))
+                  og_imagen=og, schema=schema_articulo(a, img_art), og_tipo="article")
 
 
 def construir_indice(categoria, articulos, nombre, desc, intro=""):
